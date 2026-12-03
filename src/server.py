@@ -1,8 +1,20 @@
 import os
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import signal
+import sys
+import time
 
-GREETING = os.environ.get("GREETING", "Expense Tracker API is running")
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    Counter,
+    Histogram,
+    generate_latest
+)
+
+GREETING = os.environ.get(
+    "GREETING", "Expense Tracker API is running"
+)
 API_KEY = os.environ.get("API_KEY", "")
 
 EXPENSES = [
@@ -11,32 +23,94 @@ EXPENSES = [
     {"id": 3, "title": "Books", "amount": 25.00, "category": "Education"}
 ]
 
+REQUESTS = Counter(
+    "http_requests_total",
+    "Requests served by method, route and status code",
+    ["method", "route", "code"]
+)
+
+DURATION = Histogram(
+    "http_request_duration_seconds",
+    "Time to answer a request in seconds",
+    ["method", "route"]
+)
+
+ROUTES = {"/", "/healthz", "/expenses", "/metrics"}
+
+
 class ExpenseTrackerHandler(BaseHTTPRequestHandler):
+
     def do_GET(self):
+        start = time.perf_counter()
+
         if self.path == "/healthz":
-            self._send_response(200, "text/plain", "ok")
+            code = 200
+            body = b"ok"
+            ctype = "text/plain"
+
         elif self.path == "/":
-            self._send_response(200, "application/json", json.dumps({"message": GREETING}))
+            code = 200
+            body = json.dumps({"message": GREETING}).encode()
+            ctype = "application/json"
+
         elif self.path == "/expenses":
-            self._send_response(200, "application/json", json.dumps(EXPENSES))
+            code = 200
+            body = json.dumps(EXPENSES).encode()
+            ctype = "application/json"
+
+        elif self.path == "/metrics":
+            code = 200
+            body = generate_latest()
+            ctype = CONTENT_TYPE_LATEST
+
         else:
-            self._send_response(404, "text/plain", "not found")
+            code = 404
+            body = b"not found"
+            ctype = "text/plain"
 
-    def _send_response(self, code, content_type, body):
         self.send_response(code)
-        self.send_header("Content-Type", content_type)
-        encoded_body = body.encode("utf-8")
-        self.send_header("Content-Length", str(len(encoded_body)))
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(encoded_body)
+        self.wfile.write(body)
 
-    def log_message(self, format, *args):
+        seconds = time.perf_counter() - start
+
+        route = self.path if self.path in ROUTES else "unmatched"
+
+        REQUESTS.labels("GET", route, str(code)).inc()
+
+        DURATION.labels("GET", route).observe(seconds)
+
+        print(json.dumps({
+            "level": "info",
+            "msg": "request",
+            "method": "GET",
+            "route": route,
+            "status": code,
+            "duration_s": round(seconds, 4)
+        }), flush=True)
+
+    def log_message(self, *args):
         pass
+
 
 def make_server(port):
     return HTTPServer(("0.0.0.0", port), ExpenseTrackerHandler)
 
+
 if __name__ == "__main__":
+    signal.signal(
+        signal.SIGTERM,
+        lambda signum, frame: sys.exit(0)
+    )
+
     port = int(os.environ.get("PORT", "8080"))
     server = make_server(port)
+
+    print(json.dumps({
+        "level": "info",
+        "msg": f"Expense Tracker API listening on port {port}"
+    }), flush=True)
+
     server.serve_forever()
