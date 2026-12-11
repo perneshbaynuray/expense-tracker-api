@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          image: ghcr.io/perneshbaynuray/expense-tracker-api:76f0ec927c21b5ae12ddfe8d239ee3c3221ef4bd
+          image: ghcr.io/perneshbaynuray/expense-tracker-api:235bd76ab618112f93d053e222a7cc3dbb326a46
           ports:
             - name: http
               containerPort: 8080
