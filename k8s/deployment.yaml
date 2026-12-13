@@ -44,7 +44,7 @@ spec:
                   key: API_KEY
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /readiness-test-failure
               port: http
             periodSeconds: 5
             failureThreshold: 3
