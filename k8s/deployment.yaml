@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: expense-tracker
 spec:
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: expense-tracker
