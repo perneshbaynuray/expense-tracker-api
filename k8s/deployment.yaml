@@ -15,6 +15,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"
         prometheus.io/path: "/metrics"
+        config-version: "greeting-v2"
     spec:
       securityContext:
         runAsNonRoot: true

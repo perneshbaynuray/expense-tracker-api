@@ -4,4 +4,4 @@ metadata:
   name: expense-config
 data:
   PORT: "8080"
-  GREETING: "Expense Tracker API is running"
+  GREETING: "Welcome! Expense Tracker API configuration was updated."
